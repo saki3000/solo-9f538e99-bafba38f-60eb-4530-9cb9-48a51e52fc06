@@ -11,6 +11,12 @@ RUN pip install -r requirements.txt
 
 COPY app ./app
 
+# Durable state directory: the JSON state file keeps capacities, receipts and
+# counters across restarts; a named volume makes them survive container rebuilds.
+RUN mkdir -p /var/lib/csi-drill
+ENV CSI_STATE_DIR=/var/lib/csi-drill
+VOLUME ["/var/lib/csi-drill"]
+
 EXPOSE 8000
 
 HEALTHCHECK --interval=5s --timeout=3s --retries=10 \

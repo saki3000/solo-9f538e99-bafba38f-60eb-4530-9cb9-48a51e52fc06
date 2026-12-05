@@ -104,6 +104,8 @@ class ConfigResponse(BaseModel):
     worker_poll_interval_s: float
     fail_next_fs_expansions: int
     fail_next_disk_expansions: int
+    shutdown_mode: str
+    state_file: str
 
 
 class FailureInjection(BaseModel):

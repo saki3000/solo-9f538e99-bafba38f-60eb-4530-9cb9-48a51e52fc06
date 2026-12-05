@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import contextlib
-from asyncio import create_task
 
 from fastapi import FastAPI, Response
 from fastapi.responses import JSONResponse
@@ -19,26 +18,40 @@ from .models import (
 )
 from .store import ConflictError, PvcStore, UnprocessableError
 
+# The store is constructed once for the process. All durable state lives in
+# the on-disk state file, while loop-bound primitives (lock/wake/worker task)
+# are (re)created by start() whenever the running event loop changes.
 store = PvcStore(config.INITIAL_GIB)
 
 
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = create_task(store.run_worker())
+    await store.start()
     try:
         yield
     finally:
-        task.cancel()
+        # settle: let an in-flight step finish at its original latency;
+        # interrupt: cancel it and re-run only the unfinished step next start.
+        try:
+            await store.stop()
+        finally:
+            # Persist a final snapshot so nothing in the JSON state lags behind.
+            async with store.lock:
+                store.flush_state()
 
 
 app = FastAPI(
     title="Single-PVC CSI Expansion Drill",
-    version="1.0.0",
+    version="1.1.0",
     description=(
         "Simulate online expansion of one PVC with two layers: cloud disk "
         "(block volume) and filesystem. Operators raise the target capacity; "
         "delays and failures of each layer are injectable. Capacity only "
-        "moves upward; retries only run the unfinished steps."
+        "moves upward; retries only run the unfinished steps. State is "
+        "durable across service restarts (including a fresh event loop in "
+        "the same process): effective capacities, receipts and expansion "
+        "counts survive; interrupted steps re-run without consuming the "
+        "injected failure budget."
     ),
     lifespan=lifespan,
 )
@@ -103,5 +116,6 @@ async def arm_failures(body: FailureInjection):
 async def reset_drill():
     async with store.lock:
         store.reset(config.INITIAL_GIB)
+        store.flush_state()
     store.wake.set()
     return {"detail": "reset", **(await store.snapshot())}

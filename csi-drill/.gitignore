@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 .venv/
 .env
+# Local fallback state directory when CSI_STATE_DIR is not writable
+/data/
+pvc-state.json
+pvc-state.json.tmp
+pvc-state.json.corrupt

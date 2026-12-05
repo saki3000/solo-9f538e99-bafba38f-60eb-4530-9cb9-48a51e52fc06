@@ -14,4 +14,15 @@ services:
       CSI_FS_RESIZE_DELAY: "3"
       CSI_WORKER_POLL_INTERVAL: "0.2"
       CSI_MAX_WRITE_BYTES: "67108864"
+      # What happens to a step whose delay is still in flight at shutdown:
+      #   settle    - wait for its original latency, keep the real effect
+      #   interrupt - cancel it; no effect, no failure consumed, re-run after
+      CSI_SHUTDOWN_MODE: "settle"
+      CSI_SHUTDOWN_TIMEOUT_S: "30"
+      CSI_STATE_DIR: "/var/lib/csi-drill"
+    volumes:
+      - csi-drill-state:/var/lib/csi-drill
     restart: unless-stopped
+
+volumes:
+  csi-drill-state:
