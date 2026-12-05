@@ -1,0 +1,17 @@
+services:
+  csi-drill:
+    build: .
+    image: csi-expansion-drill:latest
+    container_name: csi-expansion-drill
+    ports:
+      - "8000:8000"
+    environment:
+      # GiB on both layers at boot
+      CSI_INITIAL_GIB: "10"
+      # Simulated latency per step; raise these to make intermediate states
+      # easy to observe from /docs
+      CSI_DISK_RESIZE_DELAY: "3"
+      CSI_FS_RESIZE_DELAY: "3"
+      CSI_WORKER_POLL_INTERVAL: "0.2"
+      CSI_MAX_WRITE_BYTES: "67108864"
+    restart: unless-stopped
